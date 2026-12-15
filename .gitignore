@@ -1,0 +1,11 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.env
+venv/
+app/mock_calendario_eventos.json
+app/data/mock_session_memory.json
+app/data/mock_redis_session.json
+app/data/generated/
+resultados/

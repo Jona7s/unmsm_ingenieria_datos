@@ -1,0 +1,24 @@
+openai>=1.50.0
+cryptography>=42.0.0
+
+# Orquestación del agente, LangChain y trazabilidad LangSmith
+langchain>=0.3.0
+langchain-core>=0.3.0
+langchain-text-splitters>=0.3.0
+langchain-openai>=0.2.0
+langchain-qdrant>=0.2.0
+langsmith>=0.1.125
+
+# Base de datos vectorial Qdrant
+qdrant-client>=1.12.0
+
+# Conexión a SingleStore (MySQL protocol)
+sqlalchemy>=2.0.0
+pymysql>=1.1.1
+
+# Procesamiento de documentos Word (.docx) para la ingesta
+python-docx>=1.1.2
+
+# Validación de esquemas y variables de entorno
+pydantic>=2.9.0
+python-dotenv>=1.0.1
