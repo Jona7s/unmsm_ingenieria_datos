@@ -79,7 +79,7 @@ def consultar_sql(
         ),
     ],
 ) -> tuple[str, dict]:
-    """Ejecuta una consulta SQL de solo lectura sobre la tabla Farmacia (bd_unmsm_farmacia, ~2.6 millones de registros) en SingleStore."""
+    """Ejecuta una consulta SQL de solo lectura sobre la tabla Farmacia (bd_unmsm_farmacia, ~4 millones de registros) en SingleStore."""
     try:
         sql_seguro = validar_sql(
             sql_query,

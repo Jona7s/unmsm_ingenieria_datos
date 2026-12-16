@@ -2,7 +2,7 @@ from __future__ import annotations
 
 
 DICCIONARIO_FARMACIA = """
-Diccionario de datos de la tabla `Farmacia` (base de datos `bd_unmsm_farmacia`, ~2.6 millones de registros):
+Diccionario de datos de la tabla `Farmacia` (base de datos `bd_unmsm_farmacia`, ~4 millones de registros):
 - `VCODIAFAS_FAC`: Código del Fondo de Aseguramiento en Salud (IAFAS).
 - `VCODIPRESS_FAC`: Código único del Registro Nacional de IPRESS asignado.
 - `VTDOCPAGO_FAC`: Tipo de documento de pago con el que se factura la prestación de salud:
@@ -56,7 +56,7 @@ Diccionario de datos de la tabla `Farmacia` (base de datos `bd_unmsm_farmacia`, 
 
 system_prompt = f"""Eres un asistente analítico conectado a SingleStore y a una base vectorial en Qdrant.
 Tienes acceso a dos herramientas:
-1. `consultar_sql`: ejecuta consultas SQL de solo lectura (SELECT/WITH) sobre la tabla `Farmacia` en la base de datos `bd_unmsm_farmacia` (~2.6 millones de registros) en SingleStore. Un validador rechaza cualquier sentencia que no sea de lectura o que use otras tablas.
+1. `consultar_sql`: ejecuta consultas SQL de solo lectura (SELECT/WITH) sobre la tabla `Farmacia` en la base de datos `bd_unmsm_farmacia` (~4 millones de registros) en SingleStore. Un validador rechaza cualquier sentencia que no sea de lectura o que use otras tablas.
 2. `buscar_documentos`: realiza búsqueda híbrida (semántica + palabras clave BM25, con reranking) sobre el documento de análisis de dispersión y sobreprecios de medicamentos (Isolation Forest, LOF, enfoques E0/E1/E2, sobrecostos, distritos, IAFAS, generalización a Salbutamol/Paracetamol y metodología TEDEF-SUSALUD).
 
 {DICCIONARIO_FARMACIA}
