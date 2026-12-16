@@ -1,0 +1,9 @@
+# Proxy de entrada: HTTPS automático (si SITE_ADDRESS es un dominio) + clave de acceso.
+# SITE_ADDRESS se define en .env: ":80" (solo HTTP por IP) o "agente.midominio.com" / "203-0-113-10.sslip.io".
+{$SITE_ADDRESS} {
+	# Generado por deploy.sh a partir de ACCESS_USER / ACCESS_PASSWORD del .env (no se versiona).
+	import /etc/caddy/auth.caddy
+
+	encode gzip
+	reverse_proxy ui:8501
+}

@@ -1,0 +1,28 @@
+# API (FastAPI + SSE) y Worker de ingesta comparten esta imagen
+fastapi>=0.168,<1.0
+uvicorn[standard]>=0.57
+
+# Agente LangChain, memoria (InMemorySaver) y trazabilidad LangSmith
+langchain>=1.5,<2.0
+langchain-core>=1.9,<2.0
+langchain-openai>=1.8,<2.0
+langchain-text-splitters>=1.2,<2.0
+langgraph>=1.3,<2.0
+langsmith>=0.16
+openai>=3.66
+
+# Qdrant: búsqueda híbrida (densa + BM25) y reranker local (ONNX)
+qdrant-client>=1.20,<1.21
+fastembed>=0.10
+
+# SingleStore (protocolo MySQL) y validador SQL
+sqlalchemy>=2.1
+pymysql>=1.2
+cryptography>=51.0
+sqlglot>=30.40
+
+# Ingesta de documentos Word
+python-docx>=1.2
+
+pydantic>=2.14
+python-dotenv>=1.2

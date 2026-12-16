@@ -1,0 +1,99 @@
+# Agente Farmacia · Contabo VPS · Docker Compose
+#
+#   [Usuario] --HTTPS :443 (clave)--> caddy --> ui (Streamlit) --REST+SSE--> api (FastAPI) --> qdrant
+#                                                            └--> SingleStore (usuario de solo lectura, externo)
+#   worker: ingesta del documento en Qdrant (se ejecuta bajo demanda)
+#
+# Despliegue: ./deploy.sh   (genera caddy/auth.caddy, levanta el stack e indexa si hace falta)
+# Ingesta:    docker compose --profile ingesta run --rm worker
+# Solo Caddy publica puertos (80/443); UI, API y Qdrant quedan en la red interna.
+
+name: agente-farmacia
+
+x-backend-env: &backend-env
+  # Qdrant del propio stack (sobrescribe QDRANT_URL / QDRANT_API_KEY del .env).
+  QDRANT_URL: ${QDRANT_URL_DOCKER:-http://qdrant:6333}
+  QDRANT_API_KEY: ${QDRANT_API_KEY_DOCKER:-}
+  MODELS_CACHE_DIR: /models
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks: [interna]
+
+  api:
+    build: ./backend
+    image: agente-farmacia-backend:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      <<: *backend-env
+    volumes:
+      - models_cache:/models
+    depends_on:
+      - qdrant
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks: [interna]
+
+  worker:
+    image: agente-farmacia-backend:latest
+    build: ./backend
+    profiles: [ingesta]
+    env_file: .env
+    environment:
+      <<: *backend-env
+      INGEST_DOCX: /data/${INGEST_DOCX_NAME:-Trabajo_final_Machine_learning.docx}
+    command: ["python", "-m", "farmacia.worker.ingest", "--recrear"]
+    volumes:
+      - ./data:/data:ro
+      - models_cache:/models
+    depends_on:
+      - qdrant
+    networks: [interna]
+
+  ui:
+    build: ./ui
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:8000
+    expose:
+      - "8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [interna]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/auth.caddy:/etc/caddy/auth.caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - ui
+    networks: [interna]
+
+volumes:
+  qdrant_data:
+  models_cache:
+  caddy_data:
+  caddy_config:
+
+networks:
+  interna:

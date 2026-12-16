@@ -2,10 +2,16 @@
 __pycache__/
 *.pyc
 .venv/
-.env
 venv/
-app/mock_calendario_eventos.json
-app/data/mock_session_memory.json
-app/data/mock_redis_session.json
-app/data/generated/
-resultados/
+.env
+!.env.example
+
+# Documentos fuente de la ingesta (no se publican)
+data/*
+!data/.gitkeep
+
+# Caché de modelos locales (fastembed)
+models/
+
+# Clave de acceso generada por deploy.sh
+caddy/auth.caddy
