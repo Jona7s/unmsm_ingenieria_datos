@@ -72,10 +72,18 @@ class Settings:
     )
 
     @property
-    def database_url(self) -> str:
-        return (
-            f"mysql+pymysql://{self.singlestore_user}:{self.singlestore_password}"
-            f"@{self.singlestore_host}:{self.singlestore_port}/{self.singlestore_db}?charset=utf8mb4"
+    def database_url(self):
+        # URL.create escapa caracteres especiales del usuario/clave (p. ej. "@", ":" o "/").
+        from sqlalchemy.engine import URL
+
+        return URL.create(
+            drivername="mysql+pymysql",
+            username=self.singlestore_user,
+            password=self.singlestore_password,
+            host=self.singlestore_host,
+            port=int(self.singlestore_port),
+            database=self.singlestore_db,
+            query={"charset": "utf8mb4"},
         )
 
 
