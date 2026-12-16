@@ -1,6 +1,6 @@
 # Agente Farmacia (TEDEF-SUSALUD)
 
-Agente analítico que responde preguntas sobre la tabla `Farmacia` (SingleStore, ~2 millones de registros) y sobre el estudio de dispersión y sobreprecios de medicamentos (indexado en Qdrant).
+Agente analítico que responde preguntas sobre la tabla `Farmacia` (SingleStore, base `bd_unmsm_farmacia`, ~2.6 millones de registros) y sobre el estudio de dispersión y sobreprecios de medicamentos (indexado en Qdrant).
 
 ## Arquitectura
 

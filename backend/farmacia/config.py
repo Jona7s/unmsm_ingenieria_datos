@@ -44,7 +44,7 @@ class Settings:
     singlestore_port: str = field(default_factory=lambda: os.environ.get("SINGLESTORE_PORT", "3306"))
     singlestore_user: str = field(default_factory=lambda: os.environ.get("SINGLESTORE_USER", ""))
     singlestore_password: str = field(default_factory=lambda: os.environ.get("SINGLESTORE_PASSWORD", ""))
-    singlestore_db: str = field(default_factory=lambda: os.environ.get("SINGLESTORE_DB", "BD_Farmacia"))
+    singlestore_db: str = field(default_factory=lambda: os.environ.get("SINGLESTORE_DB", "bd_unmsm_farmacia"))
     sql_max_rows: int = field(default_factory=lambda: _int("SQL_MAX_ROWS", 50))
     sql_timeout: int = field(default_factory=lambda: _int("SQL_TIMEOUT", 60))
     sql_tablas_permitidas: tuple[str, ...] = field(

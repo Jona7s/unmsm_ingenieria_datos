@@ -74,12 +74,12 @@ def consultar_sql(
         Field(
             description=(
                 "Consulta SQL de solo lectura (SELECT o WITH ... SELECT, o DESCRIBE Farmacia) sobre la tabla "
-                "`Farmacia` de `BD_Farmacia`. Usa agregaciones (COUNT, SUM, AVG, GROUP BY) y filtros WHERE."
+                "`Farmacia` de `bd_unmsm_farmacia`. Usa agregaciones (COUNT, SUM, AVG, GROUP BY) y filtros WHERE."
             )
         ),
     ],
 ) -> tuple[str, dict]:
-    """Ejecuta una consulta SQL de solo lectura sobre la tabla Farmacia (BD_Farmacia, ~2 millones de registros) en SingleStore."""
+    """Ejecuta una consulta SQL de solo lectura sobre la tabla Farmacia (bd_unmsm_farmacia, ~2.6 millones de registros) en SingleStore."""
     try:
         sql_seguro = validar_sql(
             sql_query,
@@ -98,7 +98,7 @@ def consultar_sql(
             ]
     except Exception as exc:
         return (
-            f"Error al consultar BD_Farmacia.Farmacia: {exc}",
+            f"Error al consultar bd_unmsm_farmacia.Farmacia: {exc}",
             {"tipo": "sql", "sql": sql_seguro, "error": str(exc)},
         )
 
@@ -107,7 +107,7 @@ def consultar_sql(
         return f"SQL ejecutado: {sql_seguro}\nLa consulta no devolvió registros.", artefacto
     return (
         f"SQL ejecutado: {sql_seguro}\nFilas devueltas ({len(filas)}):\n"
-        + aislar_contenido_externo(str(filas), "BD_Farmacia.Farmacia"),
+        + aislar_contenido_externo(str(filas), "bd_unmsm_farmacia.Farmacia"),
         artefacto,
     )
 
