@@ -63,10 +63,12 @@ services:
     restart: unless-stopped
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    # Por defecto publica 80/443. Si el host ya tiene un proxy (p. ej. Nginx), en el .env:
+    #   CADDY_HTTP_BIND=127.0.0.1:8080  y  CADDY_HTTPS_BIND=127.0.0.1:8443
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "${CADDY_HTTP_BIND:-80}:80"
+      - "${CADDY_HTTPS_BIND:-443}:443"
+      - "${CADDY_HTTPS_BIND:-443}:443/udp"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/auth.caddy:/etc/caddy/auth.caddy:ro
