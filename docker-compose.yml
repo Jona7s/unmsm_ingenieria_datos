@@ -1,29 +1,20 @@
 # Agente Farmacia · Contabo VPS · Docker Compose
 #
-#   [Usuario] --HTTPS :443 (clave)--> caddy --> ui (Streamlit) --REST+SSE--> api (FastAPI) --> qdrant
+#   [Usuario] --HTTPS :443 (clave)--> caddy --> ui (Streamlit) --REST+SSE--> api (FastAPI) --> Qdrant (externo)
 #                                                            └--> SingleStore (usuario de solo lectura, externo)
 #   worker: ingesta del documento en Qdrant (se ejecuta bajo demanda)
+#   Qdrant y SingleStore son externos: sus URL y credenciales se leen del .env.
 #
 # Despliegue: ./deploy.sh   (genera caddy/auth.caddy, levanta el stack e indexa si hace falta)
 # Ingesta:    docker compose --profile ingesta run --rm worker
-# Solo Caddy publica puertos (80/443); UI, API y Qdrant quedan en la red interna.
+# Solo Caddy publica puertos (80/443); UI y API quedan en la red interna.
 
 name: agente-farmacia
 
 x-backend-env: &backend-env
-  # Qdrant del propio stack (sobrescribe QDRANT_URL / QDRANT_API_KEY del .env).
-  QDRANT_URL: ${QDRANT_URL_DOCKER:-http://qdrant:6333}
-  QDRANT_API_KEY: ${QDRANT_API_KEY_DOCKER:-}
   MODELS_CACHE_DIR: /models
 
 services:
-  qdrant:
-    image: qdrant/qdrant:v1.20.3
-    restart: unless-stopped
-    volumes:
-      - qdrant_data:/qdrant/storage
-    networks: [interna]
-
   api:
     build: ./backend
     image: agente-farmacia-backend:latest
@@ -33,8 +24,6 @@ services:
       <<: *backend-env
     volumes:
       - models_cache:/models
-    depends_on:
-      - qdrant
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
       interval: 15s
@@ -55,8 +44,6 @@ services:
     volumes:
       - ./data:/data:ro
       - models_cache:/models
-    depends_on:
-      - qdrant
     networks: [interna]
 
   ui:
@@ -90,7 +77,6 @@ services:
     networks: [interna]
 
 volumes:
-  qdrant_data:
   models_cache:
   caddy_data:
   caddy_config:

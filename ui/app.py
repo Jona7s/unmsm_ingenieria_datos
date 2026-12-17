@@ -1,4 +1,4 @@
-"""UI Streamlit del Agente Farmacia: chat, citas, filtros y feedback (no muestra el SQL ejecutado).
+"""UI Streamlit del Agente Farmacia: chat, preguntas sugeridas, citas y feedback (no muestra el SQL ejecutado).
 
 Se comunica con la API FastAPI por REST + SSE (POST /chat/stream con pregunta + thread_id).
 """
@@ -21,20 +21,18 @@ ETIQUETAS_HERRAMIENTA = {
     "buscar_documentos": "📄 Buscando en el documento (híbrido + reranker)",
 }
 
+PREGUNTAS_SUGERIDAS = [
+    "¿Cuántos registros de dispensación hay y entre qué fechas de recepción?",
+    "¿Cuáles son los 10 productos con mayor monto total facturado?",
+    "¿Qué 5 departamentos concentran el mayor monto facturado?",
+    "Compara el precio unitario promedio de PARACETAMOL entre laboratorios.",
+    "¿Cuáles son las principales conclusiones del estudio de sobreprecios?",
+]
+
 st.set_page_config(page_title="Agente Farmacia", page_icon="💊", layout="wide")
 
 
 # ------------------------------------------------------------------ API
-@st.cache_data(ttl=300, show_spinner=False)
-def obtener_filtros() -> dict:
-    try:
-        r = requests.get(f"{API_URL}/filtros", timeout=10)
-        r.raise_for_status()
-        return r.json()
-    except requests.RequestException:
-        return {"fuentes": ["sql", "documentos"], "tipos": ["texto", "tabla"], "secciones": []}
-
-
 def estado_api() -> dict | None:
     try:
         r = requests.get(f"{API_URL}/health", timeout=5)
@@ -43,11 +41,11 @@ def estado_api() -> dict | None:
         return None
 
 
-def eventos_sse(pregunta: str, thread_id: str, filtros: dict) -> Iterator[tuple[str, dict]]:
+def eventos_sse(pregunta: str, thread_id: str) -> Iterator[tuple[str, dict]]:
     """Consume POST /chat/stream y devuelve (evento, datos) por cada mensaje SSE."""
     with requests.post(
         f"{API_URL}/chat/stream",
-        json={"pregunta": pregunta, "thread_id": thread_id, "filtros": filtros},
+        json={"pregunta": pregunta, "thread_id": thread_id},
         stream=True,
         timeout=TIMEOUT_STREAM,
         headers={"Accept": "text/event-stream"},
@@ -103,10 +101,13 @@ def nueva_conversacion() -> None:
     st.session_state.mensajes = []
 
 
-# ------------------------------------------------------------------ sidebar: filtros
-opciones = obtener_filtros()
+def usar_sugerencia(texto: str) -> None:
+    st.session_state.pregunta_sugerida = texto
+
+
+# ------------------------------------------------------------------ sidebar: preguntas sugeridas
 with st.sidebar:
-    st.header("💊 Agente Farmacia")
+    st.header("💊 Agente Farmacia - Grupo 04")
     salud = estado_api()
     if salud is None:
         st.error("API no disponible")
@@ -116,25 +117,16 @@ with st.sidebar:
             f"Modelos locales {'✅' if salud.get('modelos_locales_listos') else '⏳'}"
         )
 
-    st.subheader("Filtros")
-    usar_sql = st.checkbox("Datos transaccionales (SingleStore)", value=True)
-    usar_docs = st.checkbox("Documento de sobreprecios (Qdrant)", value=True)
-    tipos = st.multiselect(
-        "Tipo de fragmento", options=opciones.get("tipos", ["texto", "tabla"]),
-        default=[], placeholder="Todos", disabled=not usar_docs,
-    )
-    secciones = st.multiselect(
-        "Secciones del documento", options=opciones.get("secciones", []),
-        default=[], placeholder="Todas", disabled=not usar_docs,
-    )
-    k_max = st.slider("Máximo de fragmentos citados por búsqueda", 1, 10, 6, disabled=not usar_docs)
+    st.subheader("Preguntas sugeridas")
+    st.caption("Haz clic para enviarla o úsala como plantilla para tu propia consulta.")
+    for i, sugerencia in enumerate(PREGUNTAS_SUGERIDAS):
+        st.button(sugerencia, key=f"sug_{i}", on_click=usar_sugerencia, args=(sugerencia,),
+                  use_container_width=True)
 
     st.divider()
     st.button("🗨️ Nueva conversación", on_click=nueva_conversacion, use_container_width=True)
     st.caption(f"thread_id: `{st.session_state.thread_id[:8]}…`")
 
-fuentes = [f for f, activo in (("sql", usar_sql), ("documentos", usar_docs)) if activo]
-filtros = {"fuentes": fuentes, "tipos": tipos or None, "secciones": secciones or None, "k_max": k_max}
 
 
 # ------------------------------------------------------------------ render
@@ -180,10 +172,7 @@ for i, m in enumerate(st.session_state.mensajes):
             mostrar_citas(m.get("citas", []))
             mostrar_feedback(i, m.get("run_id"))
 
-if not fuentes:
-    st.info("Activa al menos una fuente en los filtros para consultar.")
-
-pregunta = st.chat_input("Escribe tu consulta…", disabled=not fuentes)
+pregunta = st.chat_input("Escribe tu consulta…") or st.session_state.pop("pregunta_sugerida", None)
 if pregunta:
     st.session_state.mensajes.append({"rol": "usuario", "contenido": pregunta})
     with st.chat_message("user"):
@@ -193,7 +182,7 @@ if pregunta:
         respuesta, citas, run_id = "", [], None
         with st.status("Procesando…", expanded=False) as estado:
             try:
-                for evento, datos in eventos_sse(pregunta, st.session_state.thread_id, filtros):
+                for evento, datos in eventos_sse(pregunta, st.session_state.thread_id):
                     if evento == "estado":
                         estado.update(label=datos.get("mensaje", "Procesando…"))
                     elif evento == "herramienta":

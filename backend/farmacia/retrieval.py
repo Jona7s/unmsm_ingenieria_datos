@@ -6,6 +6,9 @@ Flujo de `BuscadorHibrido.buscar`:
 3. Reranker cross-encoder multilingüe (fastembed) sobre los candidatos; se devuelven los `k` mejores.
 
 El Worker de ingesta reutiliza los mismos nombres de vectores y modelos (ver `crear_coleccion`).
+
+Si la colección solo tiene un vector denso (p. ej. sin nombre, creada con langchain-qdrant),
+se detecta automáticamente y se usa búsqueda densa + reranker.
 """
 
 from __future__ import annotations
@@ -98,6 +101,7 @@ class BuscadorHibrido:
         self.densos = crear_embeddings_densos(cfg)
         self._disperso = None
         self._reranker = None
+        self._esquema: tuple[str | None, bool] | None = None
         self._lock = threading.Lock()
 
     # Los modelos locales se cargan una sola vez (descarga inicial en MODELS_CACHE_DIR).
@@ -125,8 +129,22 @@ class BuscadorHibrido:
 
     def calentar(self) -> None:
         """Precarga los modelos locales para que la primera consulta no pague la descarga."""
-        _ = self.disperso
+        if not self.coleccion_disponible() or self.esquema()[1]:
+            _ = self.disperso
         _ = self.reranker
+
+    def esquema(self) -> tuple[str | None, bool]:
+        """(nombre del vector denso o None si no tiene nombre, ¿tiene vector BM25?) de la colección."""
+        if self._esquema is None:
+            params = self.client.get_collection(self.cfg.qdrant_collection).config.params
+            vectores = params.vectors
+            if isinstance(vectores, dict):
+                denso = self.cfg.dense_vector_name if self.cfg.dense_vector_name in vectores else next(iter(vectores))
+            else:
+                denso = None  # vector único sin nombre
+            hibrido = self.cfg.sparse_vector_name in (params.sparse_vectors or {})
+            self._esquema = (denso, hibrido)
+        return self._esquema
 
     def coleccion_disponible(self) -> bool:
         return self.client.collection_exists(self.cfg.qdrant_collection)
@@ -152,21 +170,33 @@ class BuscadorHibrido:
         n_candidatos = max(cfg.hybrid_prefetch_k, k)
 
         vector_denso = self.densos.embed_query(consulta)
-        disperso = next(iter(self.disperso.query_embed(consulta)))
-        vector_disperso = models.SparseVector(
-            indices=disperso.indices.tolist(), values=disperso.values.tolist()
-        )
+        nombre_denso, hibrido = self.esquema()
 
-        respuesta = self.client.query_points(
-            collection_name=cfg.qdrant_collection,
-            prefetch=[
-                models.Prefetch(query=vector_denso, using=cfg.dense_vector_name, limit=n_candidatos, filter=filtro),
-                models.Prefetch(query=vector_disperso, using=cfg.sparse_vector_name, limit=n_candidatos, filter=filtro),
-            ],
-            query=models.FusionQuery(fusion=models.Fusion.RRF),
-            limit=n_candidatos,
-            with_payload=True,
-        )
+        if hibrido:
+            disperso = next(iter(self.disperso.query_embed(consulta)))
+            vector_disperso = models.SparseVector(
+                indices=disperso.indices.tolist(), values=disperso.values.tolist()
+            )
+            respuesta = self.client.query_points(
+                collection_name=cfg.qdrant_collection,
+                prefetch=[
+                    models.Prefetch(query=vector_denso, using=nombre_denso, limit=n_candidatos, filter=filtro),
+                    models.Prefetch(query=vector_disperso, using=cfg.sparse_vector_name, limit=n_candidatos, filter=filtro),
+                ],
+                query=models.FusionQuery(fusion=models.Fusion.RRF),
+                limit=n_candidatos,
+                with_payload=True,
+            )
+        else:
+            # Colección solo densa: búsqueda vectorial y luego reranker.
+            respuesta = self.client.query_points(
+                collection_name=cfg.qdrant_collection,
+                query=vector_denso,
+                using=nombre_denso,
+                query_filter=filtro,
+                limit=n_candidatos,
+                with_payload=True,
+            )
 
         fragmentos = []
         for punto in respuesta.points:
